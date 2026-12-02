@@ -13,6 +13,13 @@ export const db = Cloudflare.D1.Database("database", {
 	migrations: "../../packages/db/src/migrations",
 });
 
+const assetsDomain = "assets.verifind.efobi.dev";
+
+export const Assets = Cloudflare.R2.Bucket("Assets", {
+	name: "verifind-uploads",
+	domains: [{ name: assetsDomain }],
+});
+
 const serverUrl = (url: string, stage: string) =>
 	stage === "prod" || stage === "production"
 		? "https://api.verifind.efobi.dev"
@@ -81,6 +88,8 @@ export const server = Cloudflare.Worker("server", {
 			Config.String("VAPID_SUBJECT"),
 			"mailto:hello@verifind.efobi.dev"
 		),
+		R2: Assets,
+		ASSETS_URL: `https://${assetsDomain}`,
 		...observabilityBindings,
 	},
 	dev: {

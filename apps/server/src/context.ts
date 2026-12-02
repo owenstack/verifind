@@ -23,7 +23,13 @@ export async function createContext({
 				}
 			: null;
 	return {
-		config: { vapid },
+		config: {
+			vapid,
+			storage: {
+				bucket: ENV.R2,
+				publicUrl: ENV.ASSETS_URL,
+			},
+		},
 		db,
 		session,
 	};

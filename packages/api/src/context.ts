@@ -15,6 +15,12 @@ export interface Context {
 	config: {
 		/** Null when VAPID keys are not configured — push features degrade gracefully. */
 		vapid: VapidConfig | null;
+		/** Object storage used for user uploads. */
+		storage: {
+			bucket: R2Bucket;
+			/** Public base URL that serves objects in the bucket. */
+			publicUrl: string;
+		} | null;
 	};
 	db: Database;
 	session: Session | null;
