@@ -28,16 +28,19 @@ import {
 } from "@verifind/ui/components/item";
 import { Skeleton } from "@verifind/ui/components/skeleton";
 import { cn, formatDistanceToNow } from "@verifind/ui/lib/utils";
+import { useInstallPrompt } from "@verifind/ui/platform/use-install-prompt";
 import {
 	ArrowUpRight,
 	Bell,
 	BellOff,
+	Download,
 	House,
 	Info,
 	type LucideIcon,
 	RefreshCcw,
 	ShieldCheck,
 } from "lucide-react";
+import { useAppInstalled } from "@/platform/use-app-installed";
 import { orpc } from "@/utils/orpc";
 
 const typeIcons: Record<string, LucideIcon> = {
@@ -49,6 +52,12 @@ const typeIcons: Record<string, LucideIcon> = {
 
 export function Notifications() {
 	const queryClient = useQueryClient();
+	// Persistent, non-dismissable install notification shown first until the app
+	// is installed on this device. `Notifications` only renders for signed-in
+	// users, so this surfaces once you sign in on an uninstalled device.
+	const showInstallPrompt = !useAppInstalled();
+	// Clicking starts the native installation process when one is available.
+	const { requestInstall } = useInstallPrompt();
 	const { data, isPending, refetch, isRefetching } = useQuery(
 		orpc.notifications.list.queryOptions()
 	);
@@ -70,7 +79,10 @@ export function Notifications() {
 			},
 		})
 	);
-	const unreadCount = data?.unreadCount ?? 0;
+	const serverUnreadCount = data?.unreadCount ?? 0;
+	// The pinned install notification counts toward the notification count
+	// until the app is installed.
+	const unreadCount = serverUnreadCount + (showInstallPrompt ? 1 : 0);
 	type NotificationItem = NonNullable<typeof data>["items"][number];
 	const groups: { date: string; items: NotificationItem[] }[] = [];
 	for (const item of data?.items ?? []) {
@@ -82,7 +94,7 @@ export function Notifications() {
 			groups.push({ date: label, items: [item] });
 		}
 	}
-	let notificationContent = (
+	let notificationContent = showInstallPrompt ? null : (
 		<NotifEmpty isRefetching={isRefetching} refetch={refetch} />
 	);
 	if (!data || isPending) {
@@ -149,7 +161,7 @@ export function Notifications() {
 						<DrawerTitle>All Notifications</DrawerTitle>
 						<Button
 							className="text-secondary"
-							disabled={unreadCount === 0 || isMarkAllReadPending}
+							disabled={serverUnreadCount === 0 || isMarkAllReadPending}
 							onClick={() => markAllRead()}
 							variant="ghost"
 						>
@@ -158,10 +170,45 @@ export function Notifications() {
 					</div>
 				</DrawerHeader>
 				<section className="flex w-full flex-col gap-2 px-4">
+					{showInstallPrompt ? (
+						<InstallNotification onInstall={requestInstall} />
+					) : null}
 					{notificationContent}
 				</section>
 			</DrawerContent>
 		</Drawer>
+	);
+}
+
+function InstallNotification({
+	onInstall,
+}: {
+	onInstall: () => Promise<void>;
+}) {
+	return (
+		<Item
+			aria-label="Install VeriFind on your device"
+			data-pinned="true"
+			data-slot="notification"
+			onClick={() => {
+				// biome-ignore lint/complexity/noVoid: fire-and-forget native install prompt
+				void onInstall();
+			}}
+			render={<button type="button" />}
+			size="xs"
+			variant="muted"
+		>
+			<ItemMedia variant="icon">
+				<Download aria-hidden="true" />
+			</ItemMedia>
+			<ItemContent>
+				<ItemTitle>Install VeriFind</ItemTitle>
+				<ItemDescription>
+					Install VeriFind on your device to use it like an app. Click to
+					install. It stays here until you install it.
+				</ItemDescription>
+			</ItemContent>
+		</Item>
 	);
 }
 

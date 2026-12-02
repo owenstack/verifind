@@ -91,7 +91,7 @@ export function useInstallPrompt() {
 	}, []);
 
 	async function requestInstall(): Promise<void> {
-		if (!(valueSeen && capturedInstallEvent)) {
+		if (!capturedInstallEvent) {
 			return;
 		}
 
